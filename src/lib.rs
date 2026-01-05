@@ -472,21 +472,34 @@ impl TOTP {
 
     /// Will check if token is valid given the provided timestamp in seconds, accounting [skew](struct.TOTP.html#structfield.skew)
     pub fn check(&self, token: &str, time: u64) -> bool {
+        let (matches, _) = self.check_returns_step(token, time);
+        matches
+    }
+
+    /// Will check if token is valid given the provided timestamp in seconds, accounting [skew](struct.TOTP.html#structfield.skew)
+    /// and return the step time that matched
+    pub fn check_returns_step(&self, token: &str, time: u64) -> (bool, u64) {
         let basestep = time / self.step - (self.skew as u64);
         for i in 0..(self.skew as u16) * 2 + 1 {
             let step_time = (basestep + (i as u64)) * self.step;
-
             if constant_time_eq(self.generate(step_time).as_bytes(), token.as_bytes()) {
-                return true;
+                return (true, step_time);
             }
         }
-        false
+        (false, 0)
     }
 
     /// Will check if token is valid by current system time, accounting [skew](struct.TOTP.html#structfield.skew)
     pub fn check_current(&self, token: &str) -> Result<bool, SystemTimeError> {
         let t = system_time()?;
         Ok(self.check(token, t))
+    }
+
+    /// Will check if token is valid by current system time, accounting [skew](struct.TOTP.html#structfield.skew)
+    /// and return the step time that matched
+    pub fn check_current_returns_step(&self, token: &str) -> Result<(bool, u64), SystemTimeError> {
+        let t = system_time()?;
+        Ok(self.check_returns_step(token, t))
     }
 
     /// Will return the base32 representation of the secret, which might be useful when users want to manually add the secret to their authenticator
